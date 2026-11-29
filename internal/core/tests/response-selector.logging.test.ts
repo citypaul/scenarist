@@ -182,6 +182,51 @@ describe("ResponseSelector - Logging", () => {
     });
   });
 
+  describe("mock identity in logs (Issue #594)", () => {
+    it("should log each mock's index in its scenario, not its place among the candidates", () => {
+      const { logger, calls } = createTestLogger();
+
+      const context: HttpRequestContext = {
+        method: "POST",
+        url: "/api/items",
+        body: { itemId: "premium" },
+        headers: {},
+        query: {},
+      };
+
+      const selector = createResponseSelector({ logger });
+      selector.selectResponse("test-1", "default", context, [
+        {
+          mock: {
+            method: "POST",
+            url: "/api/items",
+            match: { body: { itemId: "premium" } },
+            response: { status: 200, body: { price: 100 } },
+          },
+          scenarioId: "default",
+          mockIndex: 4,
+        },
+        {
+          mock: {
+            method: "POST",
+            url: "/api/items",
+            response: { status: 200, body: { price: 50 } },
+          },
+          scenarioId: "default",
+          mockIndex: 7,
+        },
+      ]);
+
+      const loggedMockIndexes = (message: string) =>
+        calls
+          .filter((call) => call.message === message)
+          .map((call) => call.data?.mockIndex);
+
+      expect(loggedMockIndexes("mock_match_evaluated")).toEqual([4, 7]);
+      expect(loggedMockIndexes("mock_selected")).toEqual([4]);
+    });
+  });
+
   describe("mock_candidates_found logging (debug)", () => {
     it("should log mock_candidates_found at debug level before evaluation", () => {
       const { logger, calls } = createTestLogger();

@@ -137,6 +137,10 @@ const mockMatchesRequest = (
  *
  * Each mock is paired with params extracted from its URL pattern.
  * After ResponseSelector chooses a mock, we use THAT mock's params.
+ *
+ * Each mock also carries its scenario and its index in that scenario's mocks
+ * array (Issue #594). Sequence positions are keyed by that identity, so it must
+ * come from the unfiltered array, never from the mock's place among the matches.
  */
 const getMocksFromScenarios = (
   activeScenario: ActiveScenario | undefined,
@@ -144,45 +148,29 @@ const getMocksFromScenarios = (
   method: string,
   url: string,
 ): ReadonlyArray<ScenaristMockWithParams> => {
-  const mocksWithParams: Array<ScenaristMockWithParams> = [];
-
-  // Step 1: Check active scenario first
-  // Track if active has a fallback mock (no match criteria) for this URL+method
-  let activeHasFallbackMock = false;
-
-  if (activeScenario) {
-    const scenarioDefinition = getScenarioDefinition(activeScenario.scenarioId);
-    if (scenarioDefinition) {
-      scenarioDefinition.mocks.forEach((mock) => {
+  const matchingMocksFrom = (
+    scenarioId: string,
+  ): ReadonlyArray<ScenaristMockWithParams> =>
+    (getScenarioDefinition(scenarioId)?.mocks ?? []).flatMap(
+      (mock, mockIndex) => {
         const match = mockMatchesRequest(mock, method, url);
-        if (match.matches) {
-          mocksWithParams.push({ mock, params: match.params });
-          // A mock without match criteria is a "fallback" - it always matches
-          if (!mock.match) {
-            activeHasFallbackMock = true;
-          }
-        }
-      });
-    }
-  }
+        return match.matches
+          ? [{ mock, params: match.params, scenarioId, mockIndex }]
+          : [];
+      },
+    );
 
-  // Step 2: Include default scenario mocks only if:
-  // - No active scenario is set, OR
-  // - Active scenario doesn't have a fallback mock for this URL+method
-  //   (i.e., active only has conditional mocks, so default is needed as backup)
-  if (!activeScenario || !activeHasFallbackMock) {
-    const defaultScenario = getScenarioDefinition("default");
-    if (defaultScenario) {
-      defaultScenario.mocks.forEach((mock) => {
-        const match = mockMatchesRequest(mock, method, url);
-        if (match.matches) {
-          mocksWithParams.push({ mock, params: match.params });
-        }
-      });
-    }
-  }
+  const activeMocks = activeScenario
+    ? matchingMocksFrom(activeScenario.scenarioId)
+    : [];
 
-  return mocksWithParams;
+  // A mock without match criteria is a "fallback" - it always matches.
+  // Default scenario mocks are only needed as backup when active has none.
+  const activeHasFallbackMock = activeMocks.some(({ mock }) => !mock.match);
+
+  return activeHasFallbackMock
+    ? activeMocks
+    : [...activeMocks, ...matchingMocksFrom("default")];
 };
 
 export const createDynamicRequestResolver = (

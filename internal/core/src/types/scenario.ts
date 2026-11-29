@@ -23,8 +23,13 @@ export type HttpRequestContext = {
 };
 
 /**
- * Mock paired with its extracted URL path parameters.
- * Used to pass both the mock definition and its params through the pipeline.
+ * Mock paired with its extracted URL path parameters and its position in the
+ * scenario that defines it.
+ * Used to pass the mock definition, its params and its identity through the pipeline.
+ *
+ * `scenarioId` and `mockIndex` locate the mock in its own scenario's `mocks`
+ * array. Sequence positions are keyed by that identity, so it must not depend
+ * on which other mocks are candidates for a request.
  *
  * When URL matching succeeds, params are extracted from the URL pattern.
  * After ResponseSelector chooses a mock, those params are added to HttpRequestContext
@@ -34,12 +39,14 @@ export type HttpRequestContext = {
  * ```typescript
  * // Mock with pattern: '/users/:id'
  * // Request URL: '/users/123'
- * // Result: { mock: {...}, params: { id: '123' } }
+ * // Result: { mock: {...}, params: { id: '123' }, scenarioId: 'default', mockIndex: 2 }
  * ```
  */
 export type ScenaristMockWithParams = {
   readonly mock: import("../schemas/index.js").ScenaristMock;
   readonly params?: Readonly<Record<string, string | ReadonlyArray<string>>>;
+  readonly scenarioId: string;
+  readonly mockIndex: number;
 };
 
 /**

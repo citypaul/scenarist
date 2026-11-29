@@ -44,7 +44,6 @@ type MockResponseResult = {
 
 type MockMatch = {
   readonly mockWithParams: ScenaristMockWithParams;
-  readonly mockIndex: number;
   readonly specificity: number;
 };
 
@@ -145,19 +144,19 @@ export const createResponseSelector = (
 
   const isExhaustedSequence = ({
     testId,
-    scenarioId,
-    mockIndex,
-    mock,
+    mockWithParams,
   }: {
     testId: string;
-    scenarioId: string;
-    mockIndex: number;
-    mock: ScenaristMock;
+    mockWithParams: ScenaristMockWithParams;
   }): boolean => {
-    if (!mock.sequence || !sequenceTracker) {
+    if (!mockWithParams.mock.sequence || !sequenceTracker) {
       return false;
     }
-    return sequenceTracker.getPosition(testId, scenarioId, mockIndex).exhausted;
+    return sequenceTracker.getPosition(
+      testId,
+      mockWithParams.scenarioId,
+      mockWithParams.mockIndex,
+    ).exhausted;
   };
 
   const scoreCriteriaMatch = ({
@@ -236,10 +235,10 @@ export const createResponseSelector = (
     const logContext = { testId, scenarioId };
 
     return mocks.reduce<FindBestMatchResult>(
-      (acc, mockWithParams, mockIndex) => {
-        const mock = mockWithParams.mock;
+      (acc, mockWithParams) => {
+        const { mock, mockIndex } = mockWithParams;
 
-        if (isExhaustedSequence({ testId, scenarioId, mockIndex, mock })) {
+        if (isExhaustedSequence({ testId, mockWithParams })) {
           return { ...acc, skippedExhaustedSequences: true };
         }
 
@@ -256,7 +255,7 @@ export const createResponseSelector = (
           ) {
             return {
               ...acc,
-              bestMatch: { mockWithParams, mockIndex, specificity },
+              bestMatch: { mockWithParams, specificity },
             };
           }
           return acc;
@@ -266,7 +265,7 @@ export const createResponseSelector = (
         if (!acc.bestMatch || specificity >= acc.bestMatch.specificity) {
           return {
             ...acc,
-            bestMatch: { mockWithParams, mockIndex, specificity },
+            bestMatch: { mockWithParams, specificity },
           };
         }
         return acc;
@@ -283,8 +282,7 @@ export const createResponseSelector = (
     testId: string;
     response: ScenaristResponse;
     params:
-      | Readonly<Record<string, string | ReadonlyArray<string>>>
-      | undefined;
+      Readonly<Record<string, string | ReadonlyArray<string>>> | undefined;
   }): ScenaristResponse => {
     if (!stateManager && !params) {
       return response;
@@ -333,8 +331,8 @@ export const createResponseSelector = (
     match: MockMatch;
   }): ScenaristResult<ScenaristResponse, ScenaristError> => {
     const logContext = { testId, scenarioId };
-    const { mockWithParams, mockIndex, specificity } = match;
-    const mock = mockWithParams.mock;
+    const { mockWithParams, specificity } = match;
+    const { mock, mockIndex } = mockWithParams;
 
     logger.info(LogCategories.MATCHING, LogEvents.MOCK_SELECTED, logContext, {
       mockIndex,
@@ -344,8 +342,7 @@ export const createResponseSelector = (
     const responseResult = selectResponseFromMock({
       testId,
       scenarioId,
-      mockIndex,
-      mock,
+      mockWithParams,
       sequenceTracker,
       stateManager,
       logger,
@@ -465,9 +462,8 @@ const resolveEffectiveAfterResponse = (
  * Select a response from a mock (single response, sequence, or stateResponse).
  *
  * @param testId - Test ID for sequence/state tracking
- * @param scenarioId - Scenario ID for sequence tracking
- * @param mockIndex - Index of the mock in the mocks array
- * @param mock - The mock definition
+ * @param scenarioId - Active scenario ID for log context
+ * @param mockWithParams - The mock and the scenario position that keys its sequence
  * @param sequenceTracker - Optional sequence tracker for Phase 2
  * @param stateManager - Optional state manager for stateResponse
  * @param logger - Logger for debugging
@@ -476,21 +472,20 @@ const resolveEffectiveAfterResponse = (
 const selectResponseFromMock = ({
   testId,
   scenarioId,
-  mockIndex,
-  mock,
+  mockWithParams,
   sequenceTracker,
   stateManager,
   logger,
 }: {
   testId: string;
   scenarioId: string;
-  mockIndex: number;
-  mock: ScenaristMock;
+  mockWithParams: ScenaristMockWithParams;
   sequenceTracker: SequenceTracker | undefined;
   stateManager: StateManager | undefined;
   logger: Logger;
 }): MockResponseResult | null => {
   const logContext = { testId, scenarioId };
+  const { mock } = mockWithParams;
 
   if (mock.sequence) {
     if (!sequenceTracker) {
@@ -502,8 +497,8 @@ const selectResponseFromMock = ({
 
     const { position } = sequenceTracker.getPosition(
       testId,
-      scenarioId,
-      mockIndex,
+      mockWithParams.scenarioId,
+      mockWithParams.mockIndex,
     );
 
     // eslint-disable-next-line security/detect-object-injection -- Position bounded by sequence tracker
@@ -512,8 +507,8 @@ const selectResponseFromMock = ({
     const repeatMode = mock.sequence.repeat || "last";
     sequenceTracker.advance(
       testId,
-      scenarioId,
-      mockIndex,
+      mockWithParams.scenarioId,
+      mockWithParams.mockIndex,
       mock.sequence.responses.length,
       repeatMode,
     );

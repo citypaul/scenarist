@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import type { ScenaristMock, HttpRequestContext } from "../src/types/index.js";
+import type {
+  ScenaristMock,
+  ScenaristMockWithParams,
+  HttpRequestContext,
+} from "../src/types/index.js";
 import { createResponseSelector } from "../src/domain/response-selector.js";
 import { createInMemoryStateManager } from "../src/adapters/in-memory-state-manager.js";
 import { wrapMocks } from "./helpers/wrap-mocks.js";
@@ -1089,6 +1093,8 @@ describe("ResponseSelector - Pattern Matching", () => {
             },
           },
           params: { userId: "123" }, // Extracted from URL by matcher
+          scenarioId: "default-scenario",
+          mockIndex: 0,
         },
       ];
 
@@ -1133,6 +1139,8 @@ describe("ResponseSelector - Pattern Matching", () => {
             },
           },
           params: {}, // No params extracted
+          scenarioId: "default-scenario",
+          mockIndex: 0,
         },
       ];
 
@@ -1179,6 +1187,8 @@ describe("ResponseSelector - Pattern Matching", () => {
             },
           },
           // params is undefined (not provided)
+          scenarioId: "default-scenario",
+          mockIndex: 0,
         },
       ];
 
@@ -1228,6 +1238,8 @@ describe("ResponseSelector - Pattern Matching", () => {
             },
           },
           // params is undefined - should use {} fallback
+          scenarioId: "default-scenario",
+          mockIndex: 0,
         },
       ];
 
@@ -1280,6 +1292,8 @@ describe("ResponseSelector - Pattern Matching", () => {
             orderId: "456",
             customerId: "cust-from-params",
           },
+          scenarioId: "default-scenario",
+          mockIndex: 0,
         },
       ];
 

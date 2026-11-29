@@ -3,6 +3,7 @@ import { setupServer } from "msw/node";
 import { createDynamicHandler } from "../src/handlers/dynamic-handler.js";
 import type {
   ActiveScenario,
+  ScenaristMock,
   ScenaristScenario,
   ErrorBehaviors,
 } from "@scenarist/core";
@@ -1634,5 +1635,173 @@ describe("Dynamic Handler", () => {
         }
       },
     );
+  });
+
+  describe("Sequence position isolation (Issue #594)", () => {
+    const sequenceMock = (
+      url: string,
+      steps: ReadonlyArray<string>,
+      overrides?: {
+        readonly repeat?: "last" | "cycle" | "none";
+        readonly match?: ScenaristMock["match"];
+      },
+    ) =>
+      mockDefinition({
+        url,
+        response: undefined,
+        match: overrides?.match,
+        sequence: {
+          responses: steps.map((step) => ({ status: 200, body: { step } })),
+          repeat: overrides?.repeat,
+        },
+      });
+
+    const createSequenceServer = (options: {
+      readonly scenarios: ReadonlyArray<ScenaristScenario>;
+      readonly activeScenarioId?: string;
+    }) => {
+      const scenarios = new Map(
+        options.scenarios.map((scenario) => [scenario.id, scenario]),
+      );
+      const activeScenarioId = options.activeScenarioId;
+
+      return setupServer(
+        createDynamicHandler({
+          getTestId: () => "test-594",
+          getActiveScenario: () =>
+            activeScenarioId ? { scenarioId: activeScenarioId } : undefined,
+          getScenarioDefinition: (scenarioId) => scenarios.get(scenarioId),
+          strictMode: true,
+          responseSelector: createResponseSelector({
+            sequenceTracker: createInMemorySequenceTracker(),
+          }),
+        }),
+      );
+    };
+
+    const fetchStep = async (url: string, headers?: Record<string, string>) => {
+      const response = await fetch(url, { headers });
+      if (!response.ok) {
+        return `HTTP ${response.status}`;
+      }
+      const body = await response.json();
+      return body.step;
+    };
+
+    it("should advance sequences on different endpoints independently", async () => {
+      const server = createSequenceServer({
+        scenarios: [
+          mockScenario({
+            id: "default",
+            mocks: [
+              sequenceMock("https://api.example.com/a", ["a1", "a2"]),
+              sequenceMock("https://api.example.com/b", ["b1", "b2"]),
+            ],
+          }),
+        ],
+      });
+      server.listen();
+
+      const steps = [
+        await fetchStep("https://api.example.com/a"),
+        await fetchStep("https://api.example.com/b"),
+        await fetchStep("https://api.example.com/a"),
+        await fetchStep("https://api.example.com/b"),
+      ];
+
+      server.close();
+
+      expect(steps).toEqual(["a1", "b1", "a2", "b2"]);
+    });
+
+    it("should keep serving a sequence after another endpoint's sequence is exhausted", async () => {
+      const server = createSequenceServer({
+        scenarios: [
+          mockScenario({
+            id: "default",
+            mocks: [
+              sequenceMock("https://api.example.com/a", ["a1"], {
+                repeat: "none",
+              }),
+              sequenceMock("https://api.example.com/b", ["b1", "b2"], {
+                repeat: "none",
+              }),
+            ],
+          }),
+        ],
+      });
+      server.listen();
+
+      const steps = [
+        await fetchStep("https://api.example.com/a"),
+        await fetchStep("https://api.example.com/a"),
+        await fetchStep("https://api.example.com/b"),
+        await fetchStep("https://api.example.com/b"),
+      ];
+
+      server.close();
+
+      expect(steps).toEqual(["a1", "HTTP 501", "b1", "b2"]);
+    });
+
+    it("should serve a short sequence after a longer sequence on another endpoint has advanced past its length", async () => {
+      const server = createSequenceServer({
+        scenarios: [
+          mockScenario({
+            id: "default",
+            mocks: [
+              sequenceMock("https://api.example.com/a", ["a1"]),
+              sequenceMock("https://api.example.com/b", ["b1", "b2", "b3"]),
+            ],
+          }),
+        ],
+      });
+      server.listen();
+
+      const steps = [
+        await fetchStep("https://api.example.com/b"),
+        await fetchStep("https://api.example.com/b"),
+        await fetchStep("https://api.example.com/a"),
+      ];
+
+      server.close();
+
+      expect(steps).toEqual(["b1", "b2", "a1"]);
+    });
+
+    it("should advance the active scenario's sequence and the default scenario's sequence independently when both are first in their scenario", async () => {
+      const premium = { "x-tier": "premium" };
+      const server = createSequenceServer({
+        activeScenarioId: "premium",
+        scenarios: [
+          mockScenario({
+            id: "premium",
+            mocks: [
+              sequenceMock("https://api.example.com/status", ["p1", "p2"], {
+                match: { headers: premium },
+              }),
+            ],
+          }),
+          mockScenario({
+            id: "default",
+            mocks: [
+              sequenceMock("https://api.example.com/status", ["d1", "d2"]),
+            ],
+          }),
+        ],
+      });
+      server.listen();
+
+      const steps = [
+        await fetchStep("https://api.example.com/status", premium),
+        await fetchStep("https://api.example.com/status"),
+        await fetchStep("https://api.example.com/status", premium),
+        await fetchStep("https://api.example.com/status"),
+      ];
+
+      server.close();
+
+      expect(steps).toEqual(["p1", "d1", "p2", "d2"]);
+    });
   });
 });
