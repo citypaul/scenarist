@@ -3,10 +3,11 @@
  *
  * Provides MSW-based scenario management for Next.js applications (App Router and Pages Router).
  *
- * For App Router setup, import from `@scenarist/nextjs-adapter/app`.
- * For Pages Router setup, import from `@scenarist/nextjs-adapter/pages`.
+ * For App Router setup, helpers, and loggers, import from `@scenarist/nextjs-adapter/app`.
+ * For Pages Router setup, helpers, and loggers, import from `@scenarist/nextjs-adapter/pages`.
  *
- * Shared Scenarist types, constants, loggers, and request contexts are available from the root package.
+ * Shared, router-agnostic Scenarist types are re-exported from the root entry point
+ * with zero runtime imports so production bundles remain unaffected.
  *
  * @module @scenarist/nextjs-adapter
  *
@@ -34,12 +35,6 @@
  * ```
  */
 
-export { AppRequestContext } from "./app/context.js";
-export { PagesRequestContext } from "./pages/context.js";
-export type { AppAdapterOptions, AppScenarist } from "./app/setup.js";
-export type { PagesAdapterOptions, PagesScenarist } from "./pages/setup.js";
-
-export { SCENARIST_TEST_ID_HEADER } from "@scenarist/core";
 export type {
   ScenaristScenario,
   ScenaristMock,
@@ -50,14 +45,6 @@ export type {
   ScenaristScenarios,
   ScenaristConfig,
   ScenaristResult,
-} from "@scenarist/core";
-
-export {
-  noOpLogger,
-  createNoOpLogger,
-  createConsoleLogger,
-} from "@scenarist/core";
-export type {
   Logger,
   LogLevel,
   LogCategory,
