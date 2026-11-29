@@ -15,10 +15,12 @@ trustPolicy: no-downgrade
 # - semver 5.7.2 / 6.3.1: npm team's CVE-2022-25883 backports (via license-checker, @babel/core)
 # - chokidar 4.0.3: latest 4.x, required by @astrojs/check
 # - ua-parser-js 1.0.41: latest 1.x, required by playwright-lighthouse
+# - chromium-bidi 157.0.8090-0: published by chrome-devtools-npm@google.com without OIDC provenance, pinned by puppeteer-core 25.18.1 (required to drop zod 3.x)
 trustPolicyExclude:
   - "semver@6.3.1 || 5.7.2"
   - "chokidar@4.0.3"
   - "ua-parser-js@1.0.41"
+  - "chromium-bidi@157.0.8090-0"
 # Only direct dependencies may come from git repositories or tarball URLs
 blockExoticSubdeps: true
 
@@ -30,8 +32,8 @@ allowBuilds:
   protobufjs: false
   workerd: false
 
-# Every remaining override exists because @usebruno/* pins a vulnerable version
-# exactly or within a vulnerable major, even in its latest release
+# Every remaining override exists because @usebruno/* or mermaid-isomorphic pins
+# a vulnerable version exactly or within a vulnerable major, even in its latest release
 overrides:
   "axios": ">=1.18.0"
   "form-data": ">=4.0.6"
@@ -39,3 +41,7 @@ overrides:
   "@usebruno/js>uuid": "11.1.1"
   "@usebruno/cli>csv-parse": "^7.0.2"
   "@usebruno/requests>@faker-js/faker": "^10.5.0"
+  "js-yaml@>=4.0.0 <4.3.2": ">=4.3.2"
+  "yaml@>=2.0.0 <2.8.3": ">=2.8.3"
+  "rimraf@5": "^6.1.4"
+  "katex@<0.18.2": "^0.18.2"
