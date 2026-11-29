@@ -1,5 +1,27 @@
 # @scenarist/core
 
+## 0.5.2
+
+### Patch Changes
+
+- [#606](https://github.com/citypaul/scenarist/pull/606) [`f9dd2e3`](https://github.com/citypaul/scenarist/commit/f9dd2e364cd3febc49880a856a1fe60d0dbd7942) Thanks [@citypaul](https://github.com/citypaul)! - Raise the minimum `zod` version to `^4.6.7` to remediate GHSA-mrhx-c7xc-m3w5 (memory exhaustion when validating oversized constrained collections).
+
+- [#605](https://github.com/citypaul/scenarist/pull/605) [`3f82bd2`](https://github.com/citypaul/scenarist/commit/3f82bd2c1804e9742707b5fecba1f8185b895fa1) Thanks [@citypaul](https://github.com/citypaul)! - Sequences on different endpoints no longer share one position. Each sequence mock now advances only when a request is served by that mock.
+
+  Previously a sequence's position was keyed by the mock's place among the mocks that matched the request's URL and method, so every endpoint with a single sequence mock used the same counter per test ID and scenario. Calling one endpoint could:
+
+  - skip steps in another endpoint's sequence,
+  - return a 500 `HANDLER_ERROR` when the shared position ran past the end of a shorter sequence,
+  - report `SEQUENCE_EXHAUSTED` for a `repeat: 'none'` sequence that had never been called.
+
+  Positions are now keyed by the mock's scenario and its index in that scenario's `mocks` array. The `mock_selected` and `mock_match_evaluated` logs now identify a mock the same way: `mockScenarioId` is the scenario that defines it and `mockIndex` is its index in that scenario's `mocks` array. `mockScenarioId` can differ from the log's `scenarioId`, which is the active scenario, because default-scenario mocks are candidates while another scenario is active. The "Mock has neither response nor sequence field" error reports the defining scenario too.
+
+  A conditional `repeat: 'none'` sequence in the default scenario is now exhausted after one pass when `default` is also the explicitly active scenario. Previously it was served twice.
+
+  Switching scenario for one test ID no longer resets sequences of another test ID that starts with the same characters followed by a colon (for example `checkout` and `checkout:retry`).
+
+  If you call `ResponseSelector.selectResponse` from your own adapter, each `ScenaristMockWithParams` now requires `scenarioId` and `mockIndex`: the scenario that defines the mock and the mock's index in that scenario's `mocks` array.
+
 ## 0.5.1
 
 No changes in this release.
