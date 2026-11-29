@@ -154,8 +154,9 @@ describe("InMemorySequenceTracker", () => {
 
     const LONGER_THAN_ANY_RUN = 1000;
 
-    // IDs made of the characters a naive joined key is built from, so distinct
-    // (testId, scenarioId, mockIndex) triples collide if identity is a string join.
+    // IDs made of the characters a naive joined key is built from, and indexes
+    // of one and two digits, so distinct (testId, scenarioId, mockIndex) triples
+    // collide if identity is a careless string join ("a1" + 0 versus "a" + 10).
     const idArbitrary = fc.string({
       unit: fc.constantFrom("a", ":", "0"),
       maxLength: 3,
@@ -168,7 +169,7 @@ describe("InMemorySequenceTracker", () => {
           type: fc.constant("advance" as const),
           testId: idArbitrary,
           scenarioId: idArbitrary,
-          mockIndex: fc.nat({ max: 2 }),
+          mockIndex: fc.constantFrom(0, 1, 10),
         }),
       },
       {

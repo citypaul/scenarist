@@ -7,7 +7,7 @@ import {
   createResponseSelector,
   createScenarioManager,
 } from "@scenarist/core";
-import type { ScenaristMock } from "@scenarist/core";
+import type { RepeatMode, ScenaristMock } from "@scenarist/core";
 import { createDynamicRequestResolver } from "../src/handlers/dynamic-handler.js";
 import { mockScenario } from "./factories.js";
 
@@ -26,7 +26,7 @@ type ScenarioId = (typeof SCENARIO_IDS)[number];
 type Endpoint = {
   readonly scenarioId: ScenarioId;
   readonly stepCount: number;
-  readonly repeat: "last" | "cycle" | "none";
+  readonly repeat: RepeatMode;
   readonly unrelatedMocksBefore: number;
 };
 
@@ -119,7 +119,10 @@ const applyToModel =
           command.testId,
           command.scenarioId,
         ),
-        calls: new Map(model.calls).set(command.testId, new Map()),
+        calls: new Map(model.calls).set(
+          command.testId,
+          new Map<number, number>(),
+        ),
         outcomes: [...model.outcomes, SWITCHED],
       };
     }
@@ -136,7 +139,8 @@ const applyToModel =
       return { ...model, outcomes: [...model.outcomes, UNMATCHED] };
     }
 
-    const callsForTest = model.calls.get(command.testId) ?? new Map();
+    const callsForTest =
+      model.calls.get(command.testId) ?? new Map<number, number>();
     const callsSoFar = callsForTest.get(endpointIndex) ?? 0;
 
     return {

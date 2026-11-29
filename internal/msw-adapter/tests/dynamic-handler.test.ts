@@ -3,6 +3,7 @@ import { setupServer } from "msw/node";
 import { createDynamicHandler } from "../src/handlers/dynamic-handler.js";
 import type {
   ActiveScenario,
+  RepeatMode,
   ScenaristMock,
   ScenaristScenario,
   ErrorBehaviors,
@@ -1642,7 +1643,7 @@ describe("Dynamic Handler", () => {
       url: string,
       steps: ReadonlyArray<string>,
       overrides?: {
-        readonly repeat?: "last" | "cycle" | "none";
+        readonly repeat?: RepeatMode;
         readonly match?: ScenaristMock["match"];
       },
     ) =>
@@ -1684,7 +1685,7 @@ describe("Dynamic Handler", () => {
       if (!response.ok) {
         return `HTTP ${response.status}`;
       }
-      const body = await response.json();
+      const body: { readonly step: string } = await response.json();
       return body.step;
     };
 
@@ -1802,6 +1803,34 @@ describe("Dynamic Handler", () => {
       server.close();
 
       expect(steps).toEqual(["p1", "d1", "p2", "d2"]);
+    });
+
+    it("should exhaust a conditional sequence once when the default scenario is also the explicitly active scenario", async () => {
+      const premium = { "x-tier": "premium" };
+      const server = createSequenceServer({
+        activeScenarioId: "default",
+        scenarios: [
+          mockScenario({
+            id: "default",
+            mocks: [
+              sequenceMock("https://api.example.com/status", ["only"], {
+                match: { headers: premium },
+                repeat: "none",
+              }),
+            ],
+          }),
+        ],
+      });
+      server.listen();
+
+      const steps = [
+        await fetchStep("https://api.example.com/status", premium),
+        await fetchStep("https://api.example.com/status", premium),
+      ];
+
+      server.close();
+
+      expect(steps).toEqual(["only", "HTTP 501"]);
     });
   });
 });
