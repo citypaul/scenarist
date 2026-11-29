@@ -1,5 +1,14 @@
 # @scenarist/nextjs-adapter
 
+## 0.5.2
+
+### Patch Changes
+
+- [#606](https://github.com/citypaul/scenarist/pull/606) [`f9dd2e3`](https://github.com/citypaul/scenarist/commit/f9dd2e364cd3febc49880a856a1fe60d0dbd7942) Thanks [@citypaul](https://github.com/citypaul)! - Raise the minimum `zod` version to `^4.6.7` to remediate GHSA-mrhx-c7xc-m3w5 (memory exhaustion when validating oversized constrained collections).
+- Updated dependencies [[`f9dd2e3`](https://github.com/citypaul/scenarist/commit/f9dd2e364cd3febc49880a856a1fe60d0dbd7942), [`3f82bd2`](https://github.com/citypaul/scenarist/commit/3f82bd2c1804e9742707b5fecba1f8185b895fa1)]:
+  - @scenarist/core@0.5.2
+  - @scenarist/msw-adapter@0.5.2
+
 ## 0.5.1
 
 ### Patch Changes
