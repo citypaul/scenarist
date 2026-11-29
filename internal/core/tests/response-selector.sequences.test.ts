@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type {
+  RepeatMode,
   ScenaristMock,
   ScenaristMockWithParams,
   HttpRequestContext,
@@ -663,7 +664,7 @@ describe("ResponseSelector - Sequences", () => {
     const sequenceCandidate = (
       steps: ReadonlyArray<string>,
       identity: Pick<ScenaristMockWithParams, "scenarioId" | "mockIndex">,
-      repeat?: "last" | "cycle" | "none",
+      repeat?: RepeatMode,
     ): ScenaristMockWithParams => ({
       mock: {
         method: "GET",
@@ -844,7 +845,7 @@ describe("ResponseSelector - Sequences", () => {
           method: "GET",
           url: "/api/test",
           // No response or sequence field - invalid mock
-        } as ScenaristMock,
+        },
       ];
 
       const result = selector.selectResponse(
@@ -862,16 +863,16 @@ describe("ResponseSelector - Sequences", () => {
       }
     });
 
-    it("should identify an invalid mock by its index in its scenario", () => {
+    it("should identify an invalid mock by the scenario that defines it and its index there", () => {
       const result = selector.selectResponse(
         "test-invalid",
-        "scenario-invalid",
+        "active-scenario",
         context,
         [
           {
             // No response or sequence field - invalid mock
-            mock: { method: "GET", url: "/api/test" } as ScenaristMock,
-            scenarioId: "scenario-invalid",
+            mock: { method: "GET", url: "/api/test" },
+            scenarioId: "defining-scenario",
             mockIndex: 3,
           },
         ],
@@ -879,7 +880,12 @@ describe("ResponseSelector - Sequences", () => {
 
       expect(result).toMatchObject({
         success: false,
-        error: { context: { mockInfo: { index: 3 } } },
+        error: {
+          context: {
+            scenarioId: "defining-scenario",
+            mockInfo: { index: 3 },
+          },
+        },
       });
     });
 

@@ -294,6 +294,8 @@ You'll see:
 - `mock_selected` - Which mock was chosen and why
 - `mock_no_match` - When no mock matched (with the URL that failed)
 
+`mock_match_evaluated` and `mock_selected` identify a mock by `mockScenarioId` and `mockIndex`: the scenario that defines the mock and its index in that scenario's `mocks` array. `mockScenarioId` can differ from the log's `scenarioId`, which is the active scenario, because default-scenario mocks are candidates while another scenario is active.
+
 ### "What scenario is active?"
 
 Enable info logging for the `scenario` category:

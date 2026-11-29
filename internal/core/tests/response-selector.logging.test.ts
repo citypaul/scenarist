@@ -225,6 +225,57 @@ describe("ResponseSelector - Logging", () => {
       expect(loggedMockIndexes("mock_match_evaluated")).toEqual([4, 7]);
       expect(loggedMockIndexes("mock_selected")).toEqual([4]);
     });
+
+    it("should log the scenario that defines each mock, so a default mock is not mistaken for the active scenario's mock at the same index", () => {
+      const { logger, calls } = createTestLogger();
+
+      const context: HttpRequestContext = {
+        method: "GET",
+        url: "/api/status",
+        body: undefined,
+        headers: {},
+        query: {},
+      };
+
+      const selector = createResponseSelector({ logger });
+      selector.selectResponse("test-1", "premium", context, [
+        {
+          mock: {
+            method: "GET",
+            url: "/api/status",
+            match: { headers: { "x-tier": "premium" } },
+            response: { status: 200, body: { from: "premium" } },
+          },
+          scenarioId: "premium",
+          mockIndex: 0,
+        },
+        {
+          mock: {
+            method: "GET",
+            url: "/api/status",
+            response: { status: 200, body: { from: "default" } },
+          },
+          scenarioId: "default",
+          mockIndex: 0,
+        },
+      ]);
+
+      const loggedMocks = (message: string) =>
+        calls
+          .filter((call) => call.message === message)
+          .map((call) => ({
+            mockScenarioId: call.data?.mockScenarioId,
+            mockIndex: call.data?.mockIndex,
+          }));
+
+      expect(loggedMocks("mock_match_evaluated")).toEqual([
+        { mockScenarioId: "premium", mockIndex: 0 },
+        { mockScenarioId: "default", mockIndex: 0 },
+      ]);
+      expect(loggedMocks("mock_selected")).toEqual([
+        { mockScenarioId: "default", mockIndex: 0 },
+      ]);
+    });
   });
 
   describe("mock_candidates_found logging (debug)", () => {

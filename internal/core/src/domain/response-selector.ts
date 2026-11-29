@@ -47,6 +47,24 @@ type MockMatch = {
   readonly specificity: number;
 };
 
+/**
+ * How a mock is named in logs. The log context carries the active scenario,
+ * which is not always the scenario that defines the mock: default-scenario
+ * mocks are candidates while another scenario is active.
+ */
+type LoggedMockIdentity = {
+  readonly mockScenarioId: string;
+  readonly mockIndex: number;
+};
+
+const toLoggedIdentity = ({
+  scenarioId,
+  mockIndex,
+}: ScenaristMockWithParams): LoggedMockIdentity => ({
+  mockScenarioId: scenarioId,
+  mockIndex,
+});
+
 type FindBestMatchResult = {
   readonly bestMatch: MockMatch | null;
   readonly skippedExhaustedSequences: boolean;
@@ -162,12 +180,12 @@ export const createResponseSelector = (
   const scoreCriteriaMatch = ({
     context,
     criteria,
-    mockIndex,
+    mockIdentity,
     logContext,
   }: {
     context: HttpRequestContext;
     criteria: NonNullable<ScenaristMock["match"]>;
-    mockIndex: number;
+    mockIdentity: LoggedMockIdentity;
     logContext: { testId: string; scenarioId: string };
   }): number | null => {
     const matched = matchesCriteria({
@@ -181,7 +199,7 @@ export const createResponseSelector = (
       LogCategories.MATCHING,
       LogEvents.MOCK_MATCH_EVALUATED,
       logContext,
-      { mockIndex, matched, hasCriteria: true },
+      { ...mockIdentity, matched, hasCriteria: true },
     );
 
     if (!matched) {
@@ -195,11 +213,11 @@ export const createResponseSelector = (
 
   const scoreFallback = ({
     mock,
-    mockIndex,
+    mockIdentity,
     logContext,
   }: {
     mock: ScenaristMock;
-    mockIndex: number;
+    mockIdentity: LoggedMockIdentity;
     logContext: { testId: string; scenarioId: string };
   }): number => {
     logger.debug(
@@ -207,7 +225,7 @@ export const createResponseSelector = (
       LogEvents.MOCK_MATCH_EVALUATED,
       logContext,
       {
-        mockIndex,
+        ...mockIdentity,
         matched: true,
         hasCriteria: false,
         hasSequence: !!mock.sequence,
@@ -236,7 +254,8 @@ export const createResponseSelector = (
 
     return mocks.reduce<FindBestMatchResult>(
       (acc, mockWithParams) => {
-        const { mock, mockIndex } = mockWithParams;
+        const { mock } = mockWithParams;
+        const mockIdentity = toLoggedIdentity(mockWithParams);
 
         if (isExhaustedSequence({ testId, mockWithParams })) {
           return { ...acc, skippedExhaustedSequences: true };
@@ -246,7 +265,7 @@ export const createResponseSelector = (
           const specificity = scoreCriteriaMatch({
             context,
             criteria: mock.match,
-            mockIndex,
+            mockIdentity,
             logContext,
           });
           if (
@@ -261,7 +280,7 @@ export const createResponseSelector = (
           return acc;
         }
 
-        const specificity = scoreFallback({ mock, mockIndex, logContext });
+        const specificity = scoreFallback({ mock, mockIdentity, logContext });
         if (!acc.bestMatch || specificity >= acc.bestMatch.specificity) {
           return {
             ...acc,
@@ -332,10 +351,10 @@ export const createResponseSelector = (
   }): ScenaristResult<ScenaristResponse, ScenaristError> => {
     const logContext = { testId, scenarioId };
     const { mockWithParams, specificity } = match;
-    const { mock, mockIndex } = mockWithParams;
+    const { mock } = mockWithParams;
 
     logger.info(LogCategories.MATCHING, LogEvents.MOCK_SELECTED, logContext, {
-      mockIndex,
+      ...toLoggedIdentity(mockWithParams),
       specificity,
     });
 
@@ -351,7 +370,11 @@ export const createResponseSelector = (
     if (!responseResult) {
       return {
         success: false,
-        error: createNoResponseTypeError({ testId, scenarioId, mockIndex }),
+        error: createNoResponseTypeError({
+          testId,
+          scenarioId: mockWithParams.scenarioId,
+          mockIndex: mockWithParams.mockIndex,
+        }),
       };
     }
 

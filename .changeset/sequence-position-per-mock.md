@@ -11,7 +11,9 @@ Previously a sequence's position was keyed by the mock's place among the mocks t
 - return a 500 `HANDLER_ERROR` when the shared position ran past the end of a shorter sequence,
 - report `SEQUENCE_EXHAUSTED` for a `repeat: 'none'` sequence that had never been called.
 
-Positions are now keyed by the mock's scenario and its index in that scenario's `mocks` array. The `mockIndex` in `mock_selected` and `mock_match_evaluated` logs is that same index, so it points at the mock in your scenario definition.
+Positions are now keyed by the mock's scenario and its index in that scenario's `mocks` array. The `mock_selected` and `mock_match_evaluated` logs now identify a mock the same way: `mockScenarioId` is the scenario that defines it and `mockIndex` is its index in that scenario's `mocks` array. `mockScenarioId` can differ from the log's `scenarioId`, which is the active scenario, because default-scenario mocks are candidates while another scenario is active. The "Mock has neither response nor sequence field" error reports the defining scenario too.
+
+A conditional `repeat: 'none'` sequence in the default scenario is now exhausted after one pass when `default` is also the explicitly active scenario. Previously it was served twice.
 
 Switching scenario for one test ID no longer resets sequences of another test ID that starts with the same characters followed by a colon (for example `checkout` and `checkout:retry`).
 
