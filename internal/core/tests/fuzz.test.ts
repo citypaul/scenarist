@@ -84,34 +84,27 @@ describe("Fuzz Testing: Schema Validation", () => {
     });
 
     it("accepts valid regex patterns with safe flags", () => {
-      const safePatterns = fc.oneof(
-        fc.constant("/api/users"),
-        fc.constant("/products/\\d+"),
-        fc.constant("test"),
-        fc.constant("[a-z]+"),
-        fc.constant("^start"),
-        fc.constant("end$"),
+      const safePatterns = [
+        "/api/users",
+        "/products/\\d+",
+        "test",
+        "[a-z]+",
+        "^start",
+        "end$",
+      ];
+      const validFlags = [undefined, "", "i", "g", "gi", "gim"];
+
+      // Every combination is checked once. Sampling these 36 inputs 200 times
+      // repeated the ReDoS analysis enough to exceed the test timeout under load.
+      const rejected = safePatterns.flatMap((source) =>
+        validFlags
+          .map((flags) =>
+            flags !== undefined ? { source, flags } : { source },
+          )
+          .filter((input) => !SerializedRegexSchema.safeParse(input).success),
       );
 
-      const validFlags = fc.oneof(
-        fc.constant(undefined),
-        fc.constant(""),
-        fc.constant("i"),
-        fc.constant("g"),
-        fc.constant("gi"),
-        fc.constant("gim"),
-      );
-
-      fc.assert(
-        fc.property(safePatterns, validFlags, (source, flags) => {
-          const input = flags !== undefined ? { source, flags } : { source };
-          const result = SerializedRegexSchema.safeParse(input);
-          // Safe patterns with valid flags should be accepted
-          expect(result.success).toBe(true);
-          return true;
-        }),
-        { numRuns: 200 },
-      );
+      expect(rejected).toEqual([]);
     });
 
     it("rejects invalid regex flags", () => {
