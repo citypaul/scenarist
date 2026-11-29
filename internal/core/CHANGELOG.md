@@ -1,5 +1,9 @@
 # @scenarist/core
 
+## 0.5.3
+
+No changes in this release.
+
 ## 0.5.2
 
 ### Patch Changes

@@ -1,5 +1,14 @@
 # @scenarist/nextjs-adapter
 
+## 0.5.3
+
+### Patch Changes
+
+- [#598](https://github.com/citypaul/scenarist/pull/598) [`cdb9fb3`](https://github.com/citypaul/scenarist/commit/cdb9fb3a5faf5d166c8dd0e0029e2f99e482b619) Thanks [@parmeetkxur](https://github.com/parmeetkxur)! - Add the missing root entry point (`@scenarist/nextjs-adapter`) re-exporting shared Scenarist and logger types. Importing types such as `ScenaristScenario` and `ScenaristScenarios` from `@scenarist/nextjs-adapter` now compiles with TypeScript (`bundler` and `nodenext`) and resolves cleanly in Node.js without pulling Next.js types or runtime code into production bundles.
+- Updated dependencies []:
+  - @scenarist/core@0.5.3
+  - @scenarist/msw-adapter@0.5.3
+
 ## 0.5.2
 
 ### Patch Changes
