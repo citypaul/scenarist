@@ -13,22 +13,24 @@ import type {
  * implementation instead.
  */
 export class InMemorySequenceTracker implements SequenceTracker {
-  private readonly positions: Map<string, SequencePosition>;
+  private readonly positionsByTestId: Map<
+    string,
+    Map<string, SequencePosition>
+  >;
 
   constructor() {
-    this.positions = new Map();
+    this.positionsByTestId = new Map();
   }
 
   /**
-   * Generate key for tracking sequence position.
-   * Format: `${testId}:${scenarioId}:${mockIndex}`
+   * Generate key for tracking a mock's sequence position within one test ID.
+   * Format: `${scenarioId}:${mockIndex}`
+   *
+   * Test IDs are a separate map level, never a key prefix, so resetting one
+   * test ID cannot touch another whose ID starts with the same characters.
    */
-  private getKey(
-    testId: string,
-    scenarioId: string,
-    mockIndex: number,
-  ): string {
-    return `${testId}:${scenarioId}:${mockIndex}`;
+  private getKey(scenarioId: string, mockIndex: number): string {
+    return `${scenarioId}:${mockIndex}`;
   }
 
   getPosition(
@@ -36,8 +38,9 @@ export class InMemorySequenceTracker implements SequenceTracker {
     scenarioId: string,
     mockIndex: number,
   ): SequencePosition {
-    const key = this.getKey(testId, scenarioId, mockIndex);
-    const existing = this.positions.get(key);
+    const existing = this.positionsByTestId
+      .get(testId)
+      ?.get(this.getKey(scenarioId, mockIndex));
 
     // If no position exists yet, start at 0
     if (!existing) {
@@ -54,8 +57,11 @@ export class InMemorySequenceTracker implements SequenceTracker {
     totalResponses: number,
     repeatMode: "last" | "cycle" | "none",
   ): void {
-    const key = this.getKey(testId, scenarioId, mockIndex);
+    const key = this.getKey(scenarioId, mockIndex);
     const current = this.getPosition(testId, scenarioId, mockIndex);
+    const positions =
+      this.positionsByTestId.get(testId) ?? new Map<string, SequencePosition>();
+    this.positionsByTestId.set(testId, positions);
 
     const nextPosition = current.position + 1;
 
@@ -64,7 +70,7 @@ export class InMemorySequenceTracker implements SequenceTracker {
       switch (repeatMode) {
         case "last":
           // Stay at last position (don't increment beyond last)
-          this.positions.set(key, {
+          positions.set(key, {
             position: totalResponses - 1,
             exhausted: false,
           });
@@ -72,7 +78,7 @@ export class InMemorySequenceTracker implements SequenceTracker {
 
         case "cycle":
           // Wrap back to first position
-          this.positions.set(key, {
+          positions.set(key, {
             position: 0,
             exhausted: false,
           });
@@ -80,7 +86,7 @@ export class InMemorySequenceTracker implements SequenceTracker {
 
         case "none":
           // Mark as exhausted
-          this.positions.set(key, {
+          positions.set(key, {
             position: totalResponses,
             exhausted: true,
           });
@@ -88,7 +94,7 @@ export class InMemorySequenceTracker implements SequenceTracker {
       }
     } else {
       // Normal advancement (not at end yet)
-      this.positions.set(key, {
+      positions.set(key, {
         position: nextPosition,
         exhausted: false,
       });
@@ -96,10 +102,7 @@ export class InMemorySequenceTracker implements SequenceTracker {
   }
 
   reset(testId: string): void {
-    const prefix = `${testId}:`;
-    Array.from(this.positions.keys())
-      .filter((key) => key.startsWith(prefix))
-      .forEach((key) => this.positions.delete(key));
+    this.positionsByTestId.delete(testId);
   }
 }
 

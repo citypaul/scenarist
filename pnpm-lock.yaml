@@ -437,6 +437,9 @@ importers:
       eslint:
         specifier: ^9.39.5
         version: 9.39.5(jiti@2.7.0)(supports-color@10.2.2)
+      fast-check:
+        specifier: ^4.11.0
+        version: 4.11.0
       msw:
         specifier: ^2.15.0
         version: 2.15.0(@types/node@25.9.9)(typescript@6.0.3)

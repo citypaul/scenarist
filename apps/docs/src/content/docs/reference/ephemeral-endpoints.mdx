@@ -426,15 +426,21 @@ State capture and sequence positions are also isolated by test ID:
 ```typescript
 // Internal structure (simplified)
 const stateStore = new Map<string, Record<string, unknown>>();
-const sequenceStore = new Map<string, SequencePosition>();
+const sequenceStore = new Map<string, Map<string, SequencePosition>>();
 
 // Test ID: test-abc123
 stateStore.set("test-abc123", { cartItems: ["item-1", "item-2"] });
-sequenceStore.set("test-abc123:scenario:mockIndex", { position: 2 });
+sequenceStore.set(
+  "test-abc123",
+  new Map([["scenario:mockIndex", { position: 2 }]]),
+);
 
 // Test ID: test-def456
 stateStore.set("test-def456", { cartItems: ["item-3"] });
-sequenceStore.set("test-def456:scenario:mockIndex", { position: 0 });
+sequenceStore.set(
+  "test-def456",
+  new Map([["scenario:mockIndex", { position: 0 }]]),
+);
 
 // Tests have independent state and sequence positions
 ```

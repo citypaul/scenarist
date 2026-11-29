@@ -1,4 +1,5 @@
 import { describe, it, expect } from "vitest";
+import fc from "fast-check";
 import { createInMemorySequenceTracker } from "../src/adapters/in-memory-sequence-tracker.js";
 
 describe("InMemorySequenceTracker", () => {
@@ -45,6 +46,20 @@ describe("InMemorySequenceTracker", () => {
       // test-1 should be reset, test-2 should NOT be affected
       expect(tracker.getPosition("test-1", "scenario-a", 0).position).toBe(0);
       expect(tracker.getPosition("test-2", "scenario-a", 0).position).toBe(1);
+    });
+
+    it("should NOT reset sequences for a test ID that starts with the reset test ID (Issue #594)", () => {
+      const tracker = createInMemorySequenceTracker();
+
+      tracker.advance("checkout", "scenario-a", 0, 3, "last");
+      tracker.advance("checkout:retry", "scenario-a", 0, 3, "last");
+
+      tracker.reset("checkout");
+
+      expect(tracker.getPosition("checkout", "scenario-a", 0).position).toBe(0);
+      expect(
+        tracker.getPosition("checkout:retry", "scenario-a", 0).position,
+      ).toBe(1);
     });
 
     it("should reset exhausted sequences", () => {
@@ -124,6 +139,99 @@ describe("InMemorySequenceTracker", () => {
       expect(tracker.getPosition("test-1", "scenario-a", 0).position).toBe(0);
       expect(tracker.getPosition("test-1", "scenario-a", 1).position).toBe(0);
       expect(tracker.getPosition("test-1", "scenario-a", 2).position).toBe(0);
+    });
+  });
+
+  describe("position identity (property, Issue #594)", () => {
+    type Target = {
+      readonly testId: string;
+      readonly scenarioId: string;
+      readonly mockIndex: number;
+    };
+    type Advance = Target & { readonly type: "advance" };
+    type Reset = { readonly type: "reset"; readonly testId: string };
+    type Command = Advance | Reset;
+
+    const LONGER_THAN_ANY_RUN = 1000;
+
+    // IDs made of the characters a naive joined key is built from, and indexes
+    // of one and two digits, so distinct (testId, scenarioId, mockIndex) triples
+    // collide if identity is a careless string join ("a1" + 0 versus "a" + 10).
+    const idArbitrary = fc.string({
+      unit: fc.constantFrom("a", ":", "0"),
+      maxLength: 3,
+    });
+
+    const commandArbitrary: fc.Arbitrary<Command> = fc.oneof(
+      {
+        weight: 4,
+        arbitrary: fc.record({
+          type: fc.constant("advance" as const),
+          testId: idArbitrary,
+          scenarioId: idArbitrary,
+          mockIndex: fc.constantFrom(0, 1, 10),
+        }),
+      },
+      {
+        weight: 1,
+        arbitrary: fc.record({
+          type: fc.constant("reset" as const),
+          testId: idArbitrary,
+        }),
+      },
+    );
+
+    const expectedPosition = (
+      commands: ReadonlyArray<Command>,
+      target: Target,
+    ): number =>
+      commands.reduce((position, command) => {
+        if (command.testId !== target.testId) {
+          return position;
+        }
+        if (command.type === "reset") {
+          return 0;
+        }
+        return command.scenarioId === target.scenarioId &&
+          command.mockIndex === target.mockIndex
+          ? position + 1
+          : position;
+      }, 0);
+
+    it("PROPERTY: a position counts only the advances of that exact test ID, scenario ID and mock index since that test ID's last reset", () => {
+      fc.assert(
+        fc.property(
+          fc.array(commandArbitrary, { maxLength: 40 }),
+          (commands) => {
+            const tracker = createInMemorySequenceTracker();
+            commands.forEach((command) =>
+              command.type === "reset"
+                ? tracker.reset(command.testId)
+                : tracker.advance(
+                    command.testId,
+                    command.scenarioId,
+                    command.mockIndex,
+                    LONGER_THAN_ANY_RUN,
+                    "last",
+                  ),
+            );
+
+            const targets = commands.filter(
+              (command): command is Advance => command.type === "advance",
+            );
+
+            expect(
+              targets.map(
+                ({ testId, scenarioId, mockIndex }) =>
+                  tracker.getPosition(testId, scenarioId, mockIndex).position,
+              ),
+            ).toEqual(
+              targets.map((target) => expectedPosition(commands, target)),
+            );
+          },
+        ),
+        { numRuns: 500 },
+      );
     });
   });
 });

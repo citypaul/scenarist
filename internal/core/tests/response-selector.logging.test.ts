@@ -182,6 +182,102 @@ describe("ResponseSelector - Logging", () => {
     });
   });
 
+  describe("mock identity in logs (Issue #594)", () => {
+    it("should log each mock's index in its scenario, not its place among the candidates", () => {
+      const { logger, calls } = createTestLogger();
+
+      const context: HttpRequestContext = {
+        method: "POST",
+        url: "/api/items",
+        body: { itemId: "premium" },
+        headers: {},
+        query: {},
+      };
+
+      const selector = createResponseSelector({ logger });
+      selector.selectResponse("test-1", "default", context, [
+        {
+          mock: {
+            method: "POST",
+            url: "/api/items",
+            match: { body: { itemId: "premium" } },
+            response: { status: 200, body: { price: 100 } },
+          },
+          scenarioId: "default",
+          mockIndex: 4,
+        },
+        {
+          mock: {
+            method: "POST",
+            url: "/api/items",
+            response: { status: 200, body: { price: 50 } },
+          },
+          scenarioId: "default",
+          mockIndex: 7,
+        },
+      ]);
+
+      const loggedMockIndexes = (message: string) =>
+        calls
+          .filter((call) => call.message === message)
+          .map((call) => call.data?.mockIndex);
+
+      expect(loggedMockIndexes("mock_match_evaluated")).toEqual([4, 7]);
+      expect(loggedMockIndexes("mock_selected")).toEqual([4]);
+    });
+
+    it("should log the scenario that defines each mock, so a default mock is not mistaken for the active scenario's mock at the same index", () => {
+      const { logger, calls } = createTestLogger();
+
+      const context: HttpRequestContext = {
+        method: "GET",
+        url: "/api/status",
+        body: undefined,
+        headers: {},
+        query: {},
+      };
+
+      const selector = createResponseSelector({ logger });
+      selector.selectResponse("test-1", "premium", context, [
+        {
+          mock: {
+            method: "GET",
+            url: "/api/status",
+            match: { headers: { "x-tier": "premium" } },
+            response: { status: 200, body: { from: "premium" } },
+          },
+          scenarioId: "premium",
+          mockIndex: 0,
+        },
+        {
+          mock: {
+            method: "GET",
+            url: "/api/status",
+            response: { status: 200, body: { from: "default" } },
+          },
+          scenarioId: "default",
+          mockIndex: 0,
+        },
+      ]);
+
+      const loggedMocks = (message: string) =>
+        calls
+          .filter((call) => call.message === message)
+          .map((call) => ({
+            mockScenarioId: call.data?.mockScenarioId,
+            mockIndex: call.data?.mockIndex,
+          }));
+
+      expect(loggedMocks("mock_match_evaluated")).toEqual([
+        { mockScenarioId: "premium", mockIndex: 0 },
+        { mockScenarioId: "default", mockIndex: 0 },
+      ]);
+      expect(loggedMocks("mock_selected")).toEqual([
+        { mockScenarioId: "default", mockIndex: 0 },
+      ]);
+    });
+  });
+
   describe("mock_candidates_found logging (debug)", () => {
     it("should log mock_candidates_found at debug level before evaluation", () => {
       const { logger, calls } = createTestLogger();

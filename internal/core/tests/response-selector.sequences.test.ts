@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import type { ScenaristMock, HttpRequestContext } from "../src/types/index.js";
+import type {
+  RepeatMode,
+  ScenaristMock,
+  ScenaristMockWithParams,
+  HttpRequestContext,
+} from "../src/types/index.js";
 import { createResponseSelector } from "../src/domain/response-selector.js";
 import { createInMemorySequenceTracker } from "../src/adapters/in-memory-sequence-tracker.js";
 import { wrapMocks } from "./helpers/wrap-mocks.js";
@@ -655,6 +660,123 @@ describe("ResponseSelector - Sequences", () => {
     });
   });
 
+  describe("Sequence position identity (Issue #594)", () => {
+    const sequenceCandidate = (
+      steps: ReadonlyArray<string>,
+      identity: Pick<ScenaristMockWithParams, "scenarioId" | "mockIndex">,
+      repeat?: RepeatMode,
+    ): ScenaristMockWithParams => ({
+      mock: {
+        method: "GET",
+        url: "/api/steps",
+        sequence: {
+          responses: steps.map((step) => ({ status: 200, body: { step } })),
+          repeat,
+        },
+      },
+      ...identity,
+    });
+
+    const context: HttpRequestContext = {
+      method: "GET",
+      url: "/api/steps",
+      body: undefined,
+      headers: {},
+      query: {},
+    };
+
+    const createSequenceSelector = () =>
+      createResponseSelector({
+        sequenceTracker: createInMemorySequenceTracker(),
+      });
+
+    it("should track position by the mock's index in its scenario, not its place among the candidates", () => {
+      const selector = createSequenceSelector();
+      const first = sequenceCandidate(["a1", "a2"], {
+        scenarioId: "default",
+        mockIndex: 0,
+      });
+      const second = sequenceCandidate(["b1", "b2"], {
+        scenarioId: "default",
+        mockIndex: 1,
+      });
+
+      selector.selectResponse("test-1", "default", context, [first]);
+      const result = selector.selectResponse("test-1", "default", context, [
+        second,
+      ]);
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { body: { step: "b1" } },
+      });
+    });
+
+    it("should track mocks from different scenarios independently when they share an index", () => {
+      const selector = createSequenceSelector();
+      const fromActive = sequenceCandidate(["p1", "p2"], {
+        scenarioId: "premium",
+        mockIndex: 0,
+      });
+      const fromDefault = sequenceCandidate(["d1", "d2"], {
+        scenarioId: "default",
+        mockIndex: 0,
+      });
+
+      selector.selectResponse("test-1", "premium", context, [fromActive]);
+      const result = selector.selectResponse("test-1", "premium", context, [
+        fromDefault,
+      ]);
+
+      expect(result).toMatchObject({
+        success: true,
+        data: { body: { step: "d1" } },
+      });
+    });
+
+    it.each([
+      {
+        name: "another mock in the same scenario",
+        other: { scenarioId: "default", mockIndex: 1 },
+      },
+      {
+        name: "the mock at the same index in another scenario",
+        other: { scenarioId: "premium", mockIndex: 0 },
+      },
+    ])(
+      "should keep serving a sequence when $name is exhausted",
+      ({ other }) => {
+        const selector = createSequenceSelector();
+        const exhausted = sequenceCandidate(
+          ["a1"],
+          { scenarioId: "default", mockIndex: 0 },
+          "none",
+        );
+        const untouched = sequenceCandidate(["b1"], other, "none");
+
+        selector.selectResponse("test-1", "default", context, [exhausted]);
+        const exhaustedResult = selector.selectResponse(
+          "test-1",
+          "default",
+          context,
+          [exhausted],
+        );
+        const result = selector.selectResponse("test-1", "default", context, [
+          untouched,
+        ]);
+
+        expect(exhaustedResult).toMatchObject({
+          success: false,
+          error: { code: ErrorCodes.SEQUENCE_EXHAUSTED },
+        });
+        expect(result).toMatchObject({
+          success: true,
+          data: { body: { step: "b1" } },
+        });
+      },
+    );
+  });
+
   describe("Sequence without tracker", () => {
     it("should return first response when sequence exists but no tracker provided", () => {
       // No sequenceTracker provided - falls back to returning first response
@@ -723,7 +845,7 @@ describe("ResponseSelector - Sequences", () => {
           method: "GET",
           url: "/api/test",
           // No response or sequence field - invalid mock
-        } as ScenaristMock,
+        },
       ];
 
       const result = selector.selectResponse(
@@ -739,6 +861,32 @@ describe("ResponseSelector - Sequences", () => {
           "Mock has neither response nor sequence field",
         );
       }
+    });
+
+    it("should identify an invalid mock by the scenario that defines it and its index there", () => {
+      const result = selector.selectResponse(
+        "test-invalid",
+        "active-scenario",
+        context,
+        [
+          {
+            // No response or sequence field - invalid mock
+            mock: { method: "GET", url: "/api/test" },
+            scenarioId: "defining-scenario",
+            mockIndex: 3,
+          },
+        ],
+      );
+
+      expect(result).toMatchObject({
+        success: false,
+        error: {
+          context: {
+            scenarioId: "defining-scenario",
+            mockInfo: { index: 3 },
+          },
+        },
+      });
     });
 
     it("should return error for sequence with empty responses array", () => {

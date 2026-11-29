@@ -1,20 +1,7 @@
 import { describe, it, expect, beforeEach } from "vitest";
 import { createResponseSelector } from "../src/domain/response-selector.js";
-import type {
-  HttpRequestContext,
-  ScenaristMock,
-  ScenaristMockWithParams,
-} from "../src/types/index.js";
-
-/**
- * Helper to wrap mocks in ScenaristMockWithParams for backward compatibility.
- * Tests don't extract params, so we just wrap with empty params.
- */
-const wrapMocks = (
-  mocks: ReadonlyArray<ScenaristMock>,
-): ReadonlyArray<ScenaristMockWithParams> => {
-  return mocks.map((mock) => ({ mock, params: {} }));
-};
+import type { HttpRequestContext, ScenaristMock } from "../src/types/index.js";
+import { wrapMocks } from "./helpers/wrap-mocks.js";
 
 describe("URL Matching in Response Selector", () => {
   let selector: ReturnType<typeof createResponseSelector>;

@@ -36,9 +36,12 @@ export interface ResponseSelector {
    * Select a response from candidate mocks based on request content.
    *
    * @param testId - Test ID for sequence/state tracking
-   * @param scenarioId - Scenario ID for sequence/state tracking
+   * @param scenarioId - Active scenario ID, used as log context
    * @param context - Request context (method, url, body, headers, query)
-   * @param mocks - Candidate mocks with extracted params (already filtered by URL/method)
+   * @param mocks - Candidate mocks with extracted params (already filtered by URL/method).
+   *   Each candidate must carry the scenario that defines it and its index in
+   *   that scenario's unfiltered mocks array; sequence positions are keyed by
+   *   that identity, not by the candidate's place in this list.
    * @returns ScenaristResult with selected ScenaristResponse or error if no match found
    */
   selectResponse(
