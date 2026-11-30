@@ -5,7 +5,7 @@
  * Demonstrates Scenarist's request matching feature.
  */
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import type { GetServerSideProps } from "next";
 import Head from "next/head";
 import Link from "next/link";
@@ -38,24 +38,34 @@ export default function Home({
   const [error, setError] = useState<string | null>(null);
   const [cartCount, setCartCount] = useState(0);
 
+  const latestCartRefresh = useRef(0);
+
+  // The newest refresh owns the count: a response that arrives after a later
+  // refresh started is stale and must not overwrite it.
+  const refreshCartCount = useCallback(async () => {
+    latestCartRefresh.current += 1;
+    const refreshId = latestCartRefresh.current;
+    try {
+      const response = await fetch("/api/cart");
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      if (refreshId !== latestCartRefresh.current) {
+        return;
+      }
+      // Handle case where items might be template string (before any state captured)
+      const items = Array.isArray(data.items) ? data.items : [];
+      setCartCount(items.length);
+    } catch {
+      // Silent fail - cart count not critical
+    }
+  }, []);
+
   // Fetch cart count on mount
   useEffect(() => {
-    const fetchCartCount = async () => {
-      try {
-        const response = await fetch("/api/cart");
-        if (response.ok) {
-          const data = await response.json();
-          // Handle case where items might be template string (before any state captured)
-          const items = Array.isArray(data.items) ? data.items : [];
-          setCartCount(items.length);
-        }
-      } catch {
-        // Silent fail - cart count not critical
-      }
-    };
-
-    fetchCartCount();
-  }, []);
+    refreshCartCount();
+  }, [refreshCartCount]);
 
   // Fetch products when tier changes
   // Only fetch client-side if we don't have SSR data or tier changed after mount
@@ -107,6 +117,7 @@ export default function Home({
 
       if (response.ok) {
         setCartCount((prev) => prev + 1);
+        await refreshCartCount();
       }
     } catch {
       // Silent fail for now

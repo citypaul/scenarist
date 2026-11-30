@@ -9,7 +9,7 @@
 
 "use client";
 
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef, useCallback } from "react";
 import Link from "next/link";
 import { ProductCard } from "../components/ProductCard";
 import { TierSelector } from "../components/TierSelector";
@@ -54,23 +54,33 @@ export default function HomePage() {
     fetchProducts();
   }, [userTier]);
 
+  const latestCartRefresh = useRef(0);
+
+  // The newest refresh owns the count: a response that arrives after a later
+  // refresh started is stale and must not overwrite it.
+  const refreshCartCount = useCallback(async () => {
+    latestCartRefresh.current += 1;
+    const refreshId = latestCartRefresh.current;
+    try {
+      const response = await fetch("/api/cart");
+      if (!response.ok) {
+        return;
+      }
+      const data = await response.json();
+      if (refreshId !== latestCartRefresh.current) {
+        return;
+      }
+      const items = data.items ?? [];
+      setCartCount(Array.isArray(items) ? items.length : 0);
+    } catch {
+      // Silently fail - cart count is not critical
+    }
+  }, []);
+
   // Fetch cart count on mount
   useEffect(() => {
-    const fetchCartCount = async () => {
-      try {
-        const response = await fetch("/api/cart");
-        if (response.ok) {
-          const data = await response.json();
-          const items = data.items ?? [];
-          setCartCount(Array.isArray(items) ? items.length : 0);
-        }
-      } catch {
-        // Silently fail - cart count is not critical
-      }
-    };
-
-    fetchCartCount();
-  }, []);
+    refreshCartCount();
+  }, [refreshCartCount]);
 
   // Handle adding product to cart
   const handleAddToCart = async (productId: number) => {
@@ -87,8 +97,9 @@ export default function HomePage() {
         throw new Error(`Failed to add to cart: ${response.status}`);
       }
 
-      // Increment cart count
+      // Increment cart count, then confirm it with the server
       setCartCount((prev) => prev + 1);
+      await refreshCartCount();
     } catch (err) {
       console.error("Failed to add to cart:", err);
     }
