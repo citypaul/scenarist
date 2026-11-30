@@ -63,6 +63,59 @@ test.describe("Cart - Client Components", () => {
     await expect(cartCount).toHaveText("3");
   });
 
+  test("cart count is not reset by an initial cart load that arrives after products were added", async ({
+    page,
+    switchScenario,
+  }) => {
+    await switchScenario(page, "cartWithState");
+
+    let deliverInitialLoad: () => void = () => {};
+    const initialLoadHeld = new Promise<void>((resolve) => {
+      deliverInitialLoad = resolve;
+    });
+    let markInitialLoadDelivered: () => void = () => {};
+    const initialLoadDelivered = new Promise<void>((resolve) => {
+      markInitialLoadDelivered = resolve;
+    });
+    let initialLoadSeen = false;
+
+    // The server answers the page's first cart request at once (empty cart),
+    // but the page only receives that answer after three products were added.
+    await page.route("**/api/cart", async (route) => {
+      if (initialLoadSeen) {
+        await route.continue();
+        return;
+      }
+      initialLoadSeen = true;
+      const response = await route.fetch();
+      await initialLoadHeld;
+      await route.fulfill({ response });
+      markInitialLoadDelivered();
+    });
+
+    await page.goto("/");
+
+    const addButtons = page.getByRole("button", { name: /Add .* to cart/ });
+    await addButtons.nth(0).click();
+    await addButtons.nth(1).click();
+    await addButtons.nth(2).click();
+
+    const cartCount = page.getByLabel("Cart item count");
+    await expect(cartCount).toHaveText("3");
+
+    deliverInitialLoad();
+    await initialLoadDelivered;
+    // Let the page handle the late response before checking the count again.
+    await page.evaluate(
+      () =>
+        new Promise((resolve) =>
+          requestAnimationFrame(() => requestAnimationFrame(resolve)),
+        ),
+    );
+
+    await expect(cartCount).toHaveText("3", { timeout: 1000 });
+  });
+
   test("cart displays correct products and quantities", async ({
     page,
     switchScenario,
