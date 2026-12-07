@@ -15,7 +15,7 @@
     "@eslint/js": "^9.39.5",
     "@next/eslint-plugin-next": "^16.4.6",
     "eslint": "^9.39.5",
-    "eslint-config-prettier": "^10.1.8",
+    "eslint-config-prettier": "^10.1.9",
     "eslint-plugin-no-secrets": "^2.3.3",
     "eslint-plugin-only-warn": "^1.2.1",
     "eslint-plugin-react": "^7.37.5",
@@ -24,6 +24,6 @@
     "eslint-plugin-turbo": "^2.11.13",
     "globals": "^17.14.0",
     "typescript": "^6.0.3",
-    "typescript-eslint": "^8.73.0"
+    "typescript-eslint": "^8.74.0"
   }
 }
