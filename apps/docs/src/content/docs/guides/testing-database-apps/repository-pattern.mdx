@@ -217,6 +217,7 @@ export class InMemoryUserRepository implements UserRepository {
 // src/container.ts
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import type { UserRepository } from './repositories/user-repository';
 import { PrismaUserRepository } from './repositories/prisma-user-repository';
 import { InMemoryUserRepository } from './repositories/in-memory-user-repository';
@@ -233,7 +234,9 @@ export const runWithTestId = <T>(testId: string, fn: () => T): T => {
 };
 
 // Create repositories based on environment
-const prisma = new PrismaClient();
+const prisma = new PrismaClient({
+  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+});
 
 export const createRepositories = (): { userRepository: UserRepository } => {
   const isTest = process.env.NODE_ENV === 'test';
@@ -441,12 +444,13 @@ The in-memory implementation doesn't execute actual SQL. Potential issues you mi
 // tests/repositories/prisma-user-repository.test.ts
 import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaUserRepository } from '../../src/repositories/prisma-user-repository';
 
 const createTestContext = async () => {
   const container = await new PostgreSqlContainer().start();
   const prisma = new PrismaClient({
-    datasources: { db: { url: container.getConnectionUri() } }
+    adapter: new PrismaPg({ connectionString: container.getConnectionUri() }),
   });
   await prisma.$executeRaw`CREATE TABLE users (...)`; // Run migrations
   const repository = new PrismaUserRepository(prisma);
