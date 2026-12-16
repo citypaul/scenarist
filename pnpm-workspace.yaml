@@ -32,8 +32,9 @@ allowBuilds:
   protobufjs: false
   workerd: false
 
-# Every remaining override exists because @usebruno/* or mermaid-isomorphic pins
-# a vulnerable version exactly or within a vulnerable major, even in its latest release
+# Every remaining override pins transitive dependencies past disclosed CVEs when
+# upstream packages (e.g. @usebruno/*, mermaid-isomorphic, miniflare, eslint)
+# pin or resolve a vulnerable version
 overrides:
   "axios": ">=1.18.0"
   "form-data": ">=4.0.6"
@@ -45,3 +46,6 @@ overrides:
   "yaml@>=2.0.0 <2.8.3": ">=2.8.3"
   "rimraf@5": "^6.1.4"
   "katex@<0.18.2": "^0.18.2"
+  "cross-spawn@>=7.0.0 <7.1.2": "^7.1.2"
+  "ws@>=8.0.0 <8.23.0": "^8.23.0"
+  "minimatch@>=11.0.6 <=11.0.9": "^11.0.10"
