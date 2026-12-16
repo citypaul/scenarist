@@ -87,16 +87,14 @@ Scenarist is already installed from [Getting Started](/getting-started/installat
 
 ### Step 1: Create Database Seeding Functions
 
-Create functions to seed test data into database containers:
+Create functions to seed test data into your test database:
 
 ```typescript
 // tests/helpers/seed-database.ts
-import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
-export async function seedPremiumUser(container: StartedPostgreSqlContainer) {
-  const connectionString = container.getConnectionUri();
+export async function seedPremiumUser(connectionString: string) {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString }),
   });
@@ -113,8 +111,7 @@ export async function seedPremiumUser(container: StartedPostgreSqlContainer) {
   await prisma.$disconnect();
 }
 
-export async function seedStandardUser(container: StartedPostgreSqlContainer) {
-  const connectionString = container.getConnectionUri();
+export async function seedStandardUser(connectionString: string) {
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString }),
   });
@@ -132,69 +129,105 @@ export async function seedStandardUser(container: StartedPostgreSqlContainer) {
 }
 ```
 
-### Step 2: Set Up Container in Tests
+### Step 2: Start the Container Before Next.js
 
-Create a container setup function and use it in tests:
+<Aside type="caution" title="Process Boundary: Start PostgreSQL Before Your App Server">
+
+Playwright tests and your Next.js server run in **separate OS processes**. Setting `process.env.DATABASE_URL` inside a `.spec.ts` file only affects the Playwright worker process—it will **not** update an already-running Next.js server.
+
+Start the PostgreSQL container in Playwright's `globalSetup`, run migrations, and launch Next.js with that container's `DATABASE_URL` so both processes talk to the same database.
+
+</Aside>
 
 ```typescript
-// tests/helpers/setup-container.ts
-import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
-import { execSync } from 'child_process';
+// tests/global-setup.ts
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
+import { execSync, spawn } from 'node:child_process';
 
-export async function createTestContainer(): Promise<StartedPostgreSqlContainer> {
-  // Start PostgreSQL container
-  const container = await new PostgreSqlContainer('postgres:16').start();
+export default async function globalSetup() {
+  // 1. Start PostgreSQL container
+  const container = await new PostgreSqlContainer('postgres:16')
+    .withDatabase('testdb')
+    .withUsername('testuser')
+    .withPassword('testpass')
+    .start();
 
-  // Set DATABASE_URL for Next.js app
-  process.env.DATABASE_URL = container.getConnectionUri();
+  const databaseUrl = container.getConnectionUri();
+  process.env.DATABASE_URL = databaseUrl;
 
-  // Run migrations
-  execSync('npx prisma migrate deploy', { env: process.env });
-
-  return container;
-}
-
-// tests/checkout.spec.ts
-import { test, expect } from './fixtures'; // withScenarios(scenarios)
-import { createTestContainer } from './helpers/setup-container';
-import { seedPremiumUser, seedStandardUser } from './helpers/seed-database';
-
-test.describe('Checkout flow', () => {
-  const setup = test.beforeAll(async () => {
-    const container = await createTestContainer();
-    return { container };
+  // 2. Run Prisma migrations against the container
+  execSync('npx prisma migrate deploy', {
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdio: 'inherit',
   });
 
-  test.afterAll(async () => {
-    const { container } = await setup;
+  // 3. Start Next.js with the container's DATABASE_URL
+  const server = spawn('npx', ['next', 'start', '-p', '3000'], {
+    env: { ...process.env, DATABASE_URL: databaseUrl },
+    stdio: 'inherit',
+  });
+
+  // Wait until Next.js is accepting requests (poll /api/health in your setup)
+  // ...
+
+  // Playwright runs the returned teardown function after all tests complete
+  return async () => {
+    server.kill();
     await container.stop();
-  });
+  };
+}
+```
 
-  // Tests use container from setup
+Wire `globalSetup` in `playwright.config.ts` and expose a worker-scoped `prisma` fixture so every test shares one clean client without mutable `let` variables:
+
+```typescript
+// tests/fixtures.ts
+import { withScenarios, expect } from '@scenarist/playwright-helpers';
+import { PrismaClient } from '@prisma/client';
+import { PrismaPg } from '@prisma/adapter-pg';
+import { scenarios } from '../lib/scenarios';
+
+type WorkerFixtures = {
+  prisma: PrismaClient;
+};
+
+export const test = withScenarios(scenarios).extend<{}, WorkerFixtures>({
+  prisma: [
+    async ({}, use) => {
+      const prisma = new PrismaClient({
+        adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+      });
+      await use(prisma);
+      await prisma.$disconnect();
+    },
+    { scope: 'worker' },
+  ],
 });
+
+export { expect };
 ```
 
 ### Step 3: Write Tests with Database + API Mocking
 
-Combine database seeding with Scenarist scenario switching:
+Combine database seeding with Scenarist scenario switching using the `prisma` fixture:
 
 ```typescript
-test.describe('Checkout flow', () => {
-  const setup = test.beforeAll(async () => {
-    const container = await createTestContainer();
-    return { container };
-  });
+// tests/checkout.spec.ts
+import { test, expect } from './fixtures';
+import { seedPremiumUser, seedStandardUser } from './helpers/seed-database';
 
-  test.afterAll(async () => {
-    const { container } = await setup;
-    await container.stop();
+test.describe('Checkout flow', () => {
+  test.beforeEach(async ({ prisma }) => {
+    // Delete child records before parents to satisfy foreign key constraints
+    await prisma.$transaction([
+      prisma.order.deleteMany(),
+      prisma.user.deleteMany(),
+    ]);
   });
 
   test('premium user with successful payment', async ({ page, switchScenario }) => {
-    const { container } = await setup;
-
     // Testcontainer: Seed premium user in real database
-    await seedPremiumUser(container);
+    await seedPremiumUser(process.env.DATABASE_URL!);
 
     // Scenarist: Mock Stripe success
     await switchScenario(page, 'stripeSuccess');
@@ -209,10 +242,8 @@ test.describe('Checkout flow', () => {
   });
 
   test('standard user with declined payment', async ({ page, switchScenario }) => {
-    const { container } = await setup;
-
     // Testcontainer: Seed standard user in real database
-    await seedStandardUser(container);
+    await seedStandardUser(process.env.DATABASE_URL!);
 
     // Scenarist: Mock Stripe decline
     await switchScenario(page, 'stripeDeclined');
@@ -280,72 +311,33 @@ export const stripeDeclinedScenario: ScenaristScenario = {
 
 ## Complete Example
 
-Here's a full test showing database setup, seeding, and API mocking using functional patterns:
+Here's a complete Playwright spec using the worker-scoped `prisma` fixture (with PostgreSQL started in `globalSetup`):
 
 ```typescript
-import { withScenarios, expect } from '@scenarist/playwright-helpers';
-import { PostgreSqlContainer } from '@testcontainers/postgresql';
-import { PrismaClient } from '@prisma/client';
-import { PrismaPg } from '@prisma/adapter-pg';
-import { execSync } from 'child_process';
-import { scenarios } from '../lib/scenarios';
-
-// Test ID header is set automatically; scenaristEndpoint defaults to '/api/__scenario__'
-const test = withScenarios(scenarios);
+// tests/checkout-complete.spec.ts
+import { test, expect } from './fixtures';
 
 test.describe('Checkout flow with database', () => {
-  const setup = test.beforeAll(async () => {
-    // Start database container
-    const container = await new PostgreSqlContainer('postgres:16')
-      .withDatabase('testdb')
-      .withUsername('testuser')
-      .withPassword('testpass')
-      .start();
-
-    // Configure Next.js to use container database
-    process.env.DATABASE_URL = container.getConnectionUri();
-
-    // Initialize Prisma client
-    const prisma = new PrismaClient({
-      adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
-    });
-
-    // Run migrations
-    execSync('npx prisma migrate deploy', { env: process.env });
-
-    return { container, prisma };
+  test.beforeEach(async ({ prisma }) => {
+    // Clean child tables before parent tables to respect foreign keys
+    await prisma.$transaction([
+      prisma.order.deleteMany(),
+      prisma.user.deleteMany(),
+    ]);
   });
 
-  test.afterAll(async () => {
-    const { prisma, container } = await setup;
-    await prisma.$disconnect();
-    await container.stop();
-  });
-
-  test.beforeEach(async () => {
-    const { prisma } = await setup;
-    // Clean database before each test
-    await prisma.user.deleteMany();
-    await prisma.order.deleteMany();
-  });
-
-  test('premium user can checkout with valid payment', async ({ page, switchScenario }) => {
-    const { prisma } = await setup;
-
+  test('premium user can checkout with valid payment', async ({
+    page,
+    switchScenario,
+    prisma,
+  }) => {
     // Seed database: premium user
     await prisma.user.create({
       data: {
         id: 'user-123',
         email: 'premium@example.com',
         tier: 'premium',
-        cart: {
-          create: {
-            items: [
-              { productId: 'prod-1', quantity: 2, price: 150 },
-              { productId: 'prod-2', quantity: 1, price: 200 },
-            ],
-          },
-        },
+        cartTotal: 500,
       },
     });
 
@@ -439,26 +431,23 @@ If sequential execution is a blocker for your team, see [Parallelism Options](./
 
 ## Performance Optimization Tips
 
-**Reuse containers across tests:**
+**Reuse one container across the entire suite:**
+Start the container once in `globalSetup` (or a worker-scoped fixture for unit/integration suites) and only reset data between tests instead of restarting Postgres per test.
+
+**Use Testcontainers PostgreSQL snapshots for fast resets:**
+`@testcontainers/postgresql` provides built-in `snapshot()` and `restoreSnapshot()` methods so you can snapshot right after `prisma migrate deploy` and restore cleanly between tests without maintaining FK-ordered `deleteMany()` lists:
+
 ```typescript
-test.beforeAll(async () => {
-  container = await new PostgreSqlContainer('postgres:16').start();
-});
+// After running migrations once
+await container.snapshot();
 
-test.beforeEach(async () => {
-  // Only clean data, don't restart container
-  await prisma.user.deleteMany();
-});
-
-test.afterAll(async () => {
-  // Stop container once at end
-  await container.stop();
-});
+// Before each test (in same-process integration tests)
+await container.restoreSnapshot();
 ```
 
-**Use database transactions for cleanup:**
+**Or use a single transaction for table cleanup:**
 ```typescript
-test.beforeEach(async () => {
+test.beforeEach(async ({ prisma }) => {
   await prisma.$transaction([
     prisma.order.deleteMany(),
     prisma.user.deleteMany(),
