@@ -93,7 +93,9 @@ A typical application might use **both** tools:
 // Testcontainers for your database
 import { PostgreSqlContainer } from "@testcontainers/postgresql";
 
-const postgres = await new PostgreSqlContainer().withDatabase("testdb").start();
+const postgres = await new PostgreSqlContainer("postgres:16")
+  .withDatabase("testdb")
+  .start();
 
 // Your app connects to real PostgreSQL in Docker
 process.env.DATABASE_URL = postgres.getConnectionUri();
@@ -225,7 +227,7 @@ Mocking databases is possible but loses fidelity:
   <TabItem label="Real Database (Better)">
 ```typescript
 // Testcontainers gives you the real thing
-const postgres = await new PostgreSqlContainer().start();
+const postgres = await new PostgreSqlContainer("postgres:16").start();
 
 // Real queries against real PostgreSQL
 const result = await db.query(`

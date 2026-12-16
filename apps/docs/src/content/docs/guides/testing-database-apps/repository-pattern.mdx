@@ -234,20 +234,27 @@ export const runWithTestId = <T>(testId: string, fn: () => T): T => {
 };
 
 // Create repositories based on environment
-const prisma = new PrismaClient({
-  adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
-});
-
 export const createRepositories = (): { userRepository: UserRepository } => {
   const isTest = process.env.NODE_ENV === 'test';
 
-  const userRepository: UserRepository = isTest
-    ? new InMemoryUserRepository(getTestId)
-    : new PrismaUserRepository(prisma);
+  if (isTest) {
+    return { userRepository: new InMemoryUserRepository(getTestId) };
+  }
 
-  return { userRepository };
+  const prisma = new PrismaClient({
+    adapter: new PrismaPg({ connectionString: process.env.DATABASE_URL }),
+  });
+
+  return { userRepository: new PrismaUserRepository(prisma) };
 };
 ```
+
+<Aside type="note" title="Prisma 7 & Express Tips">
+
+- **Prisma 7**: Install `@prisma/adapter-pg` for PostgreSQL. If your `schema.prisma` uses Prisma 7's default `prisma-client` generator with a custom `output` path, import `PrismaClient` from that generated path (for example, `'./generated/prisma/client'`) instead of `'@prisma/client'`.
+- **Express with Scenarist**: `@scenarist/express-adapter` already exports `testIdStorage`, so Express apps can read `testIdStorage.getStore()` directly instead of creating a second `AsyncLocalStorage` instance.
+
+</Aside>
 
 ### 5. Express Middleware to Extract Test ID
 
@@ -442,13 +449,13 @@ The in-memory implementation doesn't execute actual SQL. Potential issues you mi
 
 ```typescript
 // tests/repositories/prisma-user-repository.test.ts
-import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import { PostgreSqlContainer } from '@testcontainers/postgresql';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaUserRepository } from '../../src/repositories/prisma-user-repository';
 
 const createTestContext = async () => {
-  const container = await new PostgreSqlContainer().start();
+  const container = await new PostgreSqlContainer('postgres:16').start();
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString: container.getConnectionUri() }),
   });
