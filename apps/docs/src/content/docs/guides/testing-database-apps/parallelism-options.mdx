@@ -156,11 +156,11 @@ export default async function globalSetup() {
   const workerId = process.env.TEST_WORKER_INDEX || '0';
 
   // Each worker gets its own container
-  const container = await new PostgreSqlContainer()
+  const container = await new PostgreSqlContainer('postgres:16')
     .withDatabase(`test_${workerId}`)
     .start();
 
-  process.env.DATABASE_URL = container.getConnectionUrl();
+  process.env.DATABASE_URL = container.getConnectionUri();
 }
 ```
 

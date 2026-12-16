@@ -61,10 +61,11 @@ export default async function CheckoutPage() {
 
 ## Installation
 
-Install Testcontainers for your database:
+Install Testcontainers and the Prisma driver adapter for your database:
 
 ```bash
-# For PostgreSQL
+# For PostgreSQL (with Prisma 7 driver adapter)
+npm install @prisma/adapter-pg
 npm install -D @testcontainers/postgresql
 
 # For MySQL
@@ -73,6 +74,12 @@ npm install -D @testcontainers/mysql
 # For MongoDB
 npm install -D @testcontainers/mongodb
 ```
+
+<Aside type="note" title="Prisma 7 Client Imports">
+
+The Prisma examples below use the Prisma 7 driver adapter API (`@prisma/adapter-pg`). If your project uses Prisma 7's default `prisma-client` generator with a custom `output` path in `schema.prisma`, import `PrismaClient` from your generated output path (for example, `'../generated/prisma/client'`) instead of `'@prisma/client'`.
+
+</Aside>
 
 Scenarist is already installed from [Getting Started](/getting-started/installation/).
 
@@ -84,12 +91,12 @@ Create functions to seed test data into database containers:
 
 ```typescript
 // tests/helpers/seed-database.ts
-import { PostgreSqlContainer, StartedPostgreSqlContainer } from '@testcontainers/postgresql';
+import type { StartedPostgreSqlContainer } from '@testcontainers/postgresql';
 import { PrismaClient } from '@prisma/client';
 import { PrismaPg } from '@prisma/adapter-pg';
 
 export async function seedPremiumUser(container: StartedPostgreSqlContainer) {
-  const connectionString = container.getConnectionUrl();
+  const connectionString = container.getConnectionUri();
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString }),
   });
@@ -107,7 +114,7 @@ export async function seedPremiumUser(container: StartedPostgreSqlContainer) {
 }
 
 export async function seedStandardUser(container: StartedPostgreSqlContainer) {
-  const connectionString = container.getConnectionUrl();
+  const connectionString = container.getConnectionUri();
   const prisma = new PrismaClient({
     adapter: new PrismaPg({ connectionString }),
   });
@@ -139,7 +146,7 @@ export async function createTestContainer(): Promise<StartedPostgreSqlContainer>
   const container = await new PostgreSqlContainer('postgres:16').start();
 
   // Set DATABASE_URL for Next.js app
-  process.env.DATABASE_URL = container.getConnectionUrl();
+  process.env.DATABASE_URL = container.getConnectionUri();
 
   // Run migrations
   execSync('npx prisma migrate deploy', { env: process.env });
@@ -296,7 +303,7 @@ test.describe('Checkout flow with database', () => {
       .start();
 
     // Configure Next.js to use container database
-    process.env.DATABASE_URL = container.getConnectionUrl();
+    process.env.DATABASE_URL = container.getConnectionUri();
 
     // Initialize Prisma client
     const prisma = new PrismaClient({
