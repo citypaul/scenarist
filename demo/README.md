@@ -24,7 +24,9 @@ The `demo/` folder is excluded from `pnpm-workspace.yaml`. This means:
 ```
 demo/
 ├── README.md           # This file
-└── payflow/            # Payment integration demo (promotional campaign)
+├── payflow/            # Payment integration demo (promotional campaign)
+├── payflow-with-scenarist/ # PayFlow with Scenarist added
+└── prisma-example/     # Prisma 7 (@prisma/adapter-pg) + Testcontainers + Scenarist demo (tested in CI)
 ```
 
 ## PayFlow Demo

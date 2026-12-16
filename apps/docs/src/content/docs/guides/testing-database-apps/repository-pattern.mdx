@@ -85,6 +85,8 @@ Key files:
 - [`tests/playwright/fixtures.ts`](https://github.com/citypaul/scenarist/blob/main/apps/nextjs-app-router-example/tests/playwright/fixtures.ts) - Custom fixture with repository seeding
 - [`tests/playwright/products-repo.spec.ts`](https://github.com/citypaul/scenarist/blob/main/apps/nextjs-app-router-example/tests/playwright/products-repo.spec.ts) - Tests demonstrating the pattern
 
+For a standalone runnable **Prisma 7 + `@prisma/adapter-pg` + Testcontainers** example tested in CI, see [`demo/prisma-example`](https://github.com/citypaul/scenarist/tree/main/demo/prisma-example).
+
 This implementation extends Scenarist's `switchScenario` to also seed database state, keeping the same test ID isolation for both HTTP mocks and direct database queries.
 
 </Aside>

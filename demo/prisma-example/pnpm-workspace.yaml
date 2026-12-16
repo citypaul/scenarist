@@ -1,0 +1,24 @@
+# This file makes demo/prisma-example a standalone pnpm workspace root.
+# Without this, pnpm finds the parent workspace and skips local install.
+packages: []
+
+# Supply-chain hardening aligned with root workspace
+minimumReleaseAge: 10080
+trustPolicy: no-downgrade
+blockExoticSubdeps: true
+
+allowBuilds:
+  "@prisma/engines": true
+  prisma: true
+  esbuild: true
+  cpu-features: false
+  msw: false
+  protobufjs: false
+  ssh2: false
+
+# Remediate transitive high advisories pulled in by prisma CLI dependencies
+overrides:
+  "find-my-way@<=9.6.0": "^9.7.0"
+  "deepmerge-ts@<8.0.0": "^8.0.0"
+  "mysql2@<3.22.0": "^3.22.0"
+  "effect@<=3.22.0": "^3.22.1"
