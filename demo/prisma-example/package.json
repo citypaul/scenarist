@@ -1,0 +1,31 @@
+{
+  "name": "prisma-example",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@11.28.0",
+  "scripts": {
+    "prisma:generate": "prisma generate",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "test:parallel": "vitest run tests/checkout-parallel.test.ts",
+    "test:db": "vitest run tests/prisma-repository.test.ts"
+  },
+  "dependencies": {
+    "@prisma/adapter-pg": "7.9.0",
+    "@prisma/client": "7.9.0",
+    "@scenarist/express-adapter": "^0.5.3",
+    "express": "^5.3.0",
+    "msw": "^2.15.0"
+  },
+  "devDependencies": {
+    "@testcontainers/postgresql": "^12.0.0",
+    "@types/express": "^5.0.6",
+    "@types/node": "^25.9.9",
+    "@types/supertest": "^7.2.1",
+    "prisma": "7.9.0",
+    "supertest": "^7.3.2",
+    "typescript": "^6.0.3",
+    "vitest": "^5.1.1"
+  }
+}

@@ -372,7 +372,41 @@ jobs:
       - name: Run custom server tests
         run: pnpm --filter=${{ matrix.filter }} test:custom
 
-  # Job 10: Release Gate (blocks merging until all tests pass)
+  # Job 10: Prisma 7 Demo Tests (verifies real Prisma 7 + @prisma/adapter-pg + Testcontainers + Scenarist)
+  prisma-demo-tests:
+    name: Prisma 7 Demo Tests
+    needs: detect-changes
+    if: needs.detect-changes.outputs.code_changed == 'true'
+    timeout-minutes: 10
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Check out code
+        uses: actions/checkout@de0fac2e4500dabe0009e67214ff5f5447ce83dd # v6.0.2
+
+      - name: Setup pnpm
+        uses: pnpm/action-setup@ea17c68df8912ef543352723c149a84f56e3d413 # v6.1.0
+
+      - name: Setup Node.js environment
+        uses: actions/setup-node@53b83947a5a98c8d113130e565377fae1a50d02f # v6.3.0
+        with:
+          node-version-file: ".nvmrc"
+          cache: "pnpm"
+          cache-dependency-path: "demo/prisma-example/pnpm-lock.yaml"
+
+      - name: Install Prisma demo dependencies
+        run: pnpm --dir demo/prisma-example install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: pnpm --dir demo/prisma-example prisma:generate
+
+      - name: Typecheck Prisma demo
+        run: pnpm --dir demo/prisma-example typecheck
+
+      - name: Run Prisma demo tests (Repository Pattern + Testcontainers PostgreSQL)
+        run: pnpm --dir demo/prisma-example test
+
+  # Job 11: Release Gate (blocks merging until all tests pass)
   # This job serves as a "success signal" for branch protection rules.
   # - For code change PRs: Waits for ALL test jobs and fails if any fail
   # - For Version PRs: Passes immediately (test jobs are skipped)
@@ -390,6 +424,7 @@ jobs:
       - docs-production-tests
       - docs-accessibility-tests
       - custom-server-tests
+      - prisma-demo-tests
     if: always()
     steps:
       - name: Check CI status
@@ -434,6 +469,7 @@ jobs:
           check_job "docs-production-tests" "${{ needs.docs-production-tests.result }}"
           check_job "docs-accessibility-tests" "${{ needs.docs-accessibility-tests.result }}"
           check_job "custom-server-tests" "${{ needs.custom-server-tests.result }}"
+          check_job "prisma-demo-tests" "${{ needs.prisma-demo-tests.result }}"
 
           echo ""
 
