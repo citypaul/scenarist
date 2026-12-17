@@ -9,10 +9,8 @@ minimumReleaseAge: 10080
 trustPolicy: no-downgrade
 # Exact versions verified as published by each package's own maintainer without
 # provenance, after earlier provenance-attested releases:
-# - semver 6.3.1: npm team's CVE-2022-25883 backport
 # - eslint-import-resolver-typescript 3.10.1: latest 3.x, required by eslint-config-next
 trustPolicyExclude:
-  - "semver@6.3.1"
   - "eslint-import-resolver-typescript@3.10.1"
 # Only direct dependencies may come from git repositories or tarball URLs
 blockExoticSubdeps: true
@@ -22,3 +20,10 @@ blockExoticSubdeps: true
 allowBuilds:
   msw: false
   unrs-resolver: false
+
+# Pin transitive dependencies past disclosed CVEs
+overrides:
+  "cross-spawn@>=7.0.0 <7.1.2": "^7.1.2"
+  "minimatch@>=11.0.6 <=11.0.9": "^11.0.10"
+  "semver@>=6.0.0 <6.3.2": "^6.3.2"
+  "semver@>=7.0.0 <7.8.6": "^7.8.6"

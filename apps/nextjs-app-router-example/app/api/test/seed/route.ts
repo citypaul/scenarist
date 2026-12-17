@@ -32,7 +32,7 @@ export async function POST(request: NextRequest) {
 
   const { scenarioId } = parseResult.data;
 
-  console.log("[Seed] testId:", testId, "scenarioId:", scenarioId);
+  console.log("[Seed] Processing seed request");
 
   // Get the repository data for this scenario
   const seedData = scenarioRepositoryData[scenarioId];
@@ -59,13 +59,7 @@ export async function POST(request: NextRequest) {
           tier: userData.tier,
         });
         created.push({ id: user.id, name: user.name });
-        console.log(
-          "[Seed] Created user:",
-          user.id,
-          user.name,
-          "in partition:",
-          testId,
-        );
+        console.log("[Seed] Created user in partition");
       }
     }
     return created;
