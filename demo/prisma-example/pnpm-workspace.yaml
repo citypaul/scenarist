@@ -16,9 +16,11 @@ allowBuilds:
   protobufjs: false
   ssh2: false
 
-# Remediate transitive high advisories pulled in by prisma CLI dependencies
+# Remediate transitive advisories pulled in by prisma CLI and testcontainers dependencies
 overrides:
   "find-my-way@<=9.6.0": "^9.7.0"
   "deepmerge-ts@<8.0.0": "^8.0.0"
   "mysql2@<3.22.0": "^3.22.0"
   "effect@<=3.22.0": "^3.22.1"
+  "valibot@<=1.4.1": "^1.4.2"
+  "glob@<=14.0.5": "^14.0.6"
