@@ -1,5 +1,14 @@
 # @scenarist/express-adapter
 
+## 0.5.4
+
+### Patch Changes
+
+- [#626](https://github.com/citypaul/scenarist/pull/626) [`e576846`](https://github.com/citypaul/scenarist/commit/e5768464ed995d8c1169e52bb671417dd5867504) Thanks [@citypaul](https://github.com/citypaul)! - Security maintenance release following full remediation of open Dependabot and CodeQL code-scanning alerts across the workspace and example/demo apps, plus migration to a zero-dependency pnpm-based license checker.
+- Updated dependencies [[`e576846`](https://github.com/citypaul/scenarist/commit/e5768464ed995d8c1169e52bb671417dd5867504)]:
+  - @scenarist/core@0.5.4
+  - @scenarist/msw-adapter@0.5.4
+
 ## 0.5.3
 
 ### Patch Changes
