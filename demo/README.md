@@ -24,16 +24,14 @@ The `demo/` folder is excluded from `pnpm-workspace.yaml`. This means:
 ```
 demo/
 ├── README.md           # This file
-├── payflow/            # Payment integration demo (promotional campaign)
+├── payflow/            # Payment integration demo
 ├── payflow-with-scenarist/ # PayFlow with Scenarist added
 └── prisma-example/     # Prisma 7 (@prisma/adapter-pg) + Testcontainers + Scenarist demo (tested in CI)
 ```
 
 ## PayFlow Demo
 
-The primary demo app for the Scenarist promotional campaign. A payment dashboard integrating Stripe, Auth0, and SendGrid - showcasing all Scenarist features.
-
-See `docs/promotional-campaign/PLAN.md` for full details.
+The primary Scenarist demo app. A payment dashboard integrating Stripe, Auth0, and SendGrid - showcasing all Scenarist features.
 
 ## Important Notes for Contributors
 

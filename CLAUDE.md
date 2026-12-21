@@ -468,5 +468,4 @@ For deeper dives into specific topics, see:
 - **pnpm-workspace.yaml** - Workspace packages (note: demo/ excluded)
 - **docs/adrs/** - Architectural Decision Records
 - **docs/production-readiness-assessment.md** - v1.0 readiness checklist
-- **docs/promotional-campaign/** - Promotional campaign plan and materials
 - **demo/** - Consumer-facing demo apps (installs from npm, tests added incrementally)
