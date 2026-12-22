@@ -148,4 +148,3 @@ pnpm lint
 
 - [Scenarist Documentation](https://github.com/citypaul/scenarist)
 - [Original PayFlow (without Scenarist)](../payflow/)
-- [Promotional Campaign Materials](../../docs/promotional-campaign/)
